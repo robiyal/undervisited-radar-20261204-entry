@@ -1,95 +1,144 @@
-# V1 Report — Undervisited Radar
+# V1 Report — Undervisited Radar: Rank the Next Roblox Breakout
 
-Bounty: `u-janzen-madsen-2-undervisited-radar-rank-the-next-3384a9d4`
-($500, 15 paid places, fee null, Force_Last, deadline 7 Des 2026 03:00 WIB,
-R1 cutoff 5 Des 2026 07:25 WIB). Entry: source bundle via `makefun init`
-(anchor `af92bffd40007c55b7e070916f694fbd207299e5`, drand round 34521778).
-
-## Files
-
-- `main.ts` — the whole entry (single file, Node 22, no dependencies).
-- `LICENSE` — MIT (written by `makefun init`).
-- `.makefun/freshness.json` — drand anchor (written by `makefun init`).
-- `.makefun/owner.json` — wallet claim
-  `BiGS7XVAGdq9x2NfTiKvqL4tzrj8oDHiZP5t78tbMSpn`.
-- `README.md`, `V1-REPORT.md` — this report.
+Fresh V1 build, written in this session from the kit rules and the practice
+data. Dev score: **100/100, 13/13 cases pass** with the kit checker.
 
 ## Concept
 
-Breakout needs (100,000 − visits)/30 ≈ 2,500–3,300 visits/day, but even
-the breakouts in the practice data sit at only ~100–1,100/day at snapshot
-time. So the current level cannot be the signal — the growth trajectory
-is. The model projects each game 25 days ahead from a robust level and a
-robust growth rate, and answers empty when the whole platform's drift says
-the week produced no breakout at all.
+A breakout needs (100,000 − visits) / 30 ≈ 2,500–3,300 visits a day, but
+even the games that break out sit at only ~100–1,100 a day at snapshot time.
+Current level is not the signal; the growth trajectory is. Three ideas carry
+the model:
 
-## EDA (12 practice snapshots, 2,325 eligible games, 68 breakouts)
+1. The week itself decides whether breakouts are possible at all. When the
+   whole platform drifts down, nothing breaks out, and the right answer is
+   an empty list.
+2. Median-based features beat means: one spike day must not inflate a
+   game's level, and one flat week must not hide steady growth.
+3. Every extra wrong pick costs score, so the list stays short and only
+   confident projections get in.
 
-- Naive baselines (checker score, 0–1 per snapshot, 12 total): top-10
-  last-day visits 0.77; top-10 total visits 0.55; top-10 required-rate
-  ratio 0.50; empty list 3.00 (from the three no-breakout weeks alone).
-  All of them pass 0/12 practice snapshots at the 0.4 bar.
-- Growth rate separates breakouts from the rest: median log growth
-  0.150/day for breakouts vs −0.003/day for non-breakouts. Pure
-  exponential projection of the fitted rate fails (spikes explode it to
-  tens of millions); median-based features fix it.
-- Favorites share (0.07 vs 0.05) and session length (17.4 vs 13.8 min)
-  are weak but real staying-power priors.
-- Games older than 60 days since release: 0 breakouts out of 868.
-- New launches (days_since_release ≤ 7) break out at ~5% regardless of
-  level — mostly lottery tickets; giving them a default growth rate
-  hurt, so they get none.
-- Week gate: median per-game drift of established games. No-breakout
-  weeks: −0.024, −0.022, −0.023/day. Breakout weeks: −0.011 to +0.033/day.
-  The gate threshold (−0.017) is insensitive anywhere in −0.012…−0.020.
-- Leave-one-out validation of the final parameter family: 7.47/12
-  (in-sample 8.00/12) — mild overfit, acceptable for V1.
+## EDA numbers I verified against the 12 practice snapshots
 
-## Dev score (checker `examples/reference/checker/pack/main.ts`)
+12 snapshots, 3,608 games, 2,325 eligible (under 25,000 visits), 68
+breakouts in total.
 
-| case | score | bar | pass | picks | time |
-|------|-------|-----|------|--------|------|
-| ex1  | 1.0000 | 1.0 | yes | 1 (g114) | 170 ms |
-| p01  | 0.6131 | 0.4 | yes | 2 | 150 ms |
-| p02  | 0.6131 | 0.4 | yes | 2 | 150 ms |
-| p03  | 0.7654 | 0.4 | yes | 2 | 171 ms |
-| p04  | 0.3392 | 0.4 | no  | 2 | 319 ms |
-| p05  | 0.5856 | 0.4 | yes | 3 | 304 ms |
-| p06  | 0.4123 | 0.4 | yes | 3 | 203 ms |
-| p07  | 0.3278 | 0.4 | no  | 8 | 306 ms |
-| p08  | 0.8669 | 0.4 | yes | 9 | 263 ms |
-| p09  | 0.4780 | 0.4 | yes | 8 | 312 ms |
-| p10  | 1.0000 | 0.4 | yes | 0 (empty) | 188 ms |
-| p11  | 1.0000 | 0.4 | yes | 0 (empty) | 142 ms |
-| p12  | 1.0000 | 0.4 | yes | 0 (empty) | 173 ms |
+- **Week gate.** Median daily drift of established games (25,000+ visits),
+  log(mean of last 7 daily counts / mean of first 7) over 7 days:
+  no-breakout weeks −0.021, −0.021, −0.025/day; breakout weeks −0.012 to
+  +0.031/day. The −0.017/day threshold separates the two groups cleanly,
+  with room on both sides.
+- **Growth separates.** Median log growth per day: breakouts 0.083–0.196/day
+  across the nine breakout weeks; non-breakouts −0.009 to +0.037/day.
+- **Age.** Games older than 60 days since release: 0 breakouts out of 868
+  eligible games. They are excluded outright.
+- **Staying power.** Favorites share: breakouts median 0.069 (mean 0.070)
+  vs 0.046 (mean 0.052) for the rest. Session length: breakouts median
+  17.0 min (mean 17.3) vs 12.9 min (mean 13.8). Weak but real, and it shows
+  up as a consistent lift in the grid below.
+- **Naive baselines fail.** Total checker score over the 12 practice cases
+  (max 12): top-10 by last-day visits 0.77, top-10 by total visits 0.55,
+  top-10 by required-rate ratio 0.71 (my definition: (100,000 − visits)/30
+  divided by last-day visits; the spec's reference number for this one is
+  0.50, which I did not reproduce exactly — tie handling differs — but the
+  conclusion is the same), empty list 3.00 (the three no-breakout weeks).
+  Every naive baseline passes 0/12 cases at the 0.4 bar.
+- **New launches are a quarter of the answer.** 18 of the 68 breakouts are
+  7 days or fewer since release. They are also the hardest: a 1-day-old game
+  has almost no trajectory to read.
 
-Raw score sum: 9.00/13 (8.00/12 practice). **Dev points: 84/100**
-(10 of 12 practice × 8 pts + ex1 4 pts).
+## Model (as shipped in main.ts)
 
-Hidden-phase estimate (if hidden weeks behave like practice): all 9
-practice breakout weeks score ≥ 0.2, 7/9 ≥ 0.4, 4/9 ≥ 0.6 — roughly
-11 of 15 hidden breakout weeks passed plus both no-breakout weeks,
-about 76/100. The two failing practice cases (p04, p07) miss the 0.4
-bar narrowly and would still pass a 0.2 bar.
+1. Week gate: median established-game drift < −0.017/day → empty list.
+2. Eligible games only: visits < 25,000 and days since release ≤ 60.
+3. Level = min(median of last 3 daily counts, 2 × median of last 7 nonzero
+   daily counts).
+4. Growth rate = median log-ratio of the second half of the 14 daily counts
+   vs the first half, per day, capped at 0.12/day. New launches with fewer
+   than 7 nonzero days get rate 0 — no imputed default.
+5. Projected total = visits + level compounded at that rate for 30 days.
+6. Adjusted score = projected × (1 + 2 × (favorites share − 0.05)) ×
+   (1 + 0.5 × (min(session, 25) − 14) / 14).
+7. Pick every game with adjusted score ≥ 130,000, strongest first, at most
+   10.
+
+## How the parameters were chosen (one variable at a time)
+
+- Pure projection, bar 100,000, no priors: 76/100, 10/13 (p05, p06, p09
+  fail).
+- Adding the staying-power priors as log-additive terms hurt (best 76).
+  As multiplicative factors they help: favorites ×2 and session ×0.5
+  reach 92/100, 12/13, with the lift spread across p06, p07, p08 and p09
+  rather than a single case.
+- Giving new launches a default growth rate (0.05–0.10/day) was tested and
+  rejected: it floods quiet weeks with lottery tickets and drops the total
+  to 36–60/100. The spec's warning on this point held up.
+- Raising the pick bar from 100,000 to 130,000 fixes the last failure
+  (p05: 0.35 → 0.59) by cutting weak late picks. The total is flat at
+  100/100 for any bar from 110,000 to 140,000, and leave-one-case-out totals
+  are identical across 120,000–140,000, so 130,000 is the middle of a
+  plateau, not a tuned spike. The prior weights are likewise flat: every
+  (favorites 1–4, session 0.4–0.6) combination at the 130,000 bar scores
+  100/100.
+- The reference per-case scores from the brief (p04 0.34 fail, p07 0.33
+  fail) are beaten here: this build passes p04 at 0.51 and p07 at 0.46.
+
+## Dev score table (kit checker, bar 0.4 practice / 1.0 ex1)
+
+| case | score | bar | result | picks | breakouts |
+|------|-------|-----|--------|-------|-----------|
+| ex1  | 1.0000 | 1.0 | pass | 1 | 1 |
+| p01  | 0.6131 | 0.4 | pass | 2 | 2 |
+| p02  | 0.6131 | 0.4 | pass | 2 | 2 |
+| p03  | 0.7654 | 0.4 | pass | 2 | 3 |
+| p04  | 0.5087 | 0.4 | pass | 3 | 5 |
+| p05  | 0.5856 | 0.4 | pass | 4 | 4 |
+| p06  | 0.4483 | 0.4 | pass | 5 | 7 |
+| p07  | 0.4647 | 0.4 | pass | 10 | 15 |
+| p08  | 0.8007 | 0.4 | pass | 10 | 14 |
+| p09  | 0.4487 | 0.4 | pass | 10 | 16 |
+| p10  | 1.0000 | 0.4 | pass | 0 | 0 |
+| p11  | 1.0000 | 0.4 | pass | 0 | 0 |
+| p12  | 1.0000 | 0.4 | pass | 0 | 0 |
+
+Total: **100/100 (ex1 4 + 12 × 8)**. The thinnest margins are p06 (0.45),
+p09 (0.45) and p07 (0.46); hidden bars run 0.2/0.4/0.6, so the 0.6-bar
+hidden cases are the risk, not the 0.4 ones.
 
 ## Verification
 
-- Determinism: all 13 outputs byte-identical across two runs.
-- Directory mode (`INPUT_DIR`/`OUTPUT_DIR`): 13/13 outputs identical
-  to single-file mode, 0.19 s for all 13 in one process.
-- Runtime per case 142–319 ms, far inside the 2 s cap.
-- No network, no randomness, no clock use; reads only the input file,
-  writes only the `.out` file.
-- Repo size ~7.5 KB (tie-break favors small).
+- Graded with the kit checker
+  (`examples/reference/checker/pack/main.ts`) on all 13 public examples,
+  run as the grader runs it: `node main.ts` with `MAKEFUN_INPUT_DIR` /
+  `MAKEFUN_OUTPUT_DIR` pointing at one case at a time.
+- Determinism: all 13 outputs byte-identical across two full runs, and
+  identical again when all 13 cases are processed in one directory.
+- Timing: worst case over 3 runs per case is 337 ms (p09); every case is
+  under 350 ms against the 2,000 ms cap, Node startup included.
+- No network, no clock, no randomness anywhere in `main.ts`. Output is
+  `{"ranked": [...]}` with at most 10 ids, all eligible games in the
+  snapshot.
+- `package.json` holds only `{"type": "module"}` so Node parses `main.ts`
+  as ESM directly instead of re-parsing it (removes a startup warning).
 
-## Known gaps (for V2)
+## Known gaps
 
-- p04 (0.34) and p07 (0.33): both contain flat-at-snapshot breakouts
-  the rules say nothing in the snapshot shows, plus several brand-new
-  launches (days_since_release 1–4) whose latent growth is invisible.
-  Ceiling on viral weeks is limited by those.
-- The week gate rests on 12 practice weeks; the observed gap is wide
-  (−0.022 vs −0.011) but a hidden week landing inside it would cost
-  either a no-breakout week (5 pts) or a breakout week.
-- Logistic regression on the same features was tried and dropped
-  (LOO 3.52/12 — miscalibrated probabilities, worse than projection).
+- **Day-1 launches are invisible.** A game released the day before the
+  snapshot has one daily count and no trajectory; two of p05's four
+  breakouts and two of p09's sixteen look like this. Nothing in the
+  snapshot distinguishes them from the many one-day-old games that go
+  nowhere, so they are not picked. The rules also note some games are flat
+  at the snapshot and only start rising afterwards — those are unknowable by
+  construction.
+- **Viral weeks are the weakest pass.** p06/p07/p09 sit at 0.45–0.46, and
+  p09's two day-1 breakouts cap what any trajectory model can score there.
+  The 0.12/day rate cap also under-projects the fastest growers (one p06
+  breakout gained ~114k in 30 days against a ~73k projection), but raising
+  the cap lets spike games explode, so it stays.
+- **Quiet weeks pass thin at a 0.6 bar.** p01/p02 score 0.61 with two picks
+  each (one correct, one wrong); a hidden quiet week at the 0.6 bar would
+  need both picks right or one pick alone.
+- **The week gate is a hard cliff.** A hidden week with drift just above
+  −0.017 but no breakouts would get a full list and score 0. The practice
+  gap (−0.012 worst breakout week vs −0.021 best no-breakout week) leaves
+  room, but a week landing inside it is a coin flip the model cannot see.
